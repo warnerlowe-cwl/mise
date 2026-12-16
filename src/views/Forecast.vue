@@ -25,6 +25,18 @@
         <button class="btn btn-ghost" @click="typing = !typing">{{ typing ? 'Close' : 'Type monthly totals' }}</button>
         <button v-if="rows.length" class="btn btn-danger" @click="clearAll">Remove all sales</button>
       </div>
+      <div v-if="squareOn" class="fc-square">
+        <template v-if="square">
+          <span class="fc-sq-dot"></span>
+          <span><strong>Square connected</strong><template v-if="square.locations?.length"> · {{ square.locations.map((l) => l.name).join(', ') }}</template><template v-if="square.synced_to"> · sales up to {{ square.synced_to }}</template></span>
+          <button class="btn btn-ghost" :disabled="busy" @click="sync">{{ busy ? progress : 'Bring in new sales' }}</button>
+          <button class="btn btn-ghost" :disabled="busy" @click="disconnect">Disconnect</button>
+        </template>
+        <template v-else>
+          <span>Use Square? Connect it and your sales come in by themselves, by day and dish.</span>
+          <button class="btn btn-primary" :disabled="busy" @click="connect">{{ busy ? progress : 'Connect Square' }}</button>
+        </template>
+      </div>
       <p class="fc-msg" v-if="msg">{{ msg }}</p>
       <p class="fc-fine">
         Most tills can export item sales as a CSV: a date column, and a sales and/or quantity column (an item column too, if
@@ -150,6 +162,7 @@ import { computed, onMounted, ref } from 'vue'
 import { getDb } from '../db/database'
 import { currency } from '../currency'
 import { forecast, history, monthlyTotals, parseSalesCsv, monthLabel, monthKey, addMonths } from '../lib/forecast'
+import { squareAvailable, loadSquare, connectSquare, syncSquare, disconnectSquare } from '../lib/square'
 
 const rows = ref([])
 const msg = ref('')
@@ -159,7 +172,50 @@ async function load() {
   const d = await getDb()
   rows.value = await d.select('SELECT sold_on, item, quantity, amount, source FROM sales')
 }
-onMounted(load)
+onMounted(async () => {
+  await load()
+  square.value = await loadSquare()
+  squareOn.value = Boolean(square.value) || (await squareAvailable())
+  // Connected: quietly bring in the days since the last visit.
+  const y = new Date(); y.setDate(y.getDate() - 1)
+  if (square.value && square.value.synced_to && square.value.synced_to < y.toISOString().slice(0, 10)) sync(true)
+})
+
+// ---- Square (15 Dec 2026) ----
+const square = ref(null)
+const squareOn = ref(false)
+const busy = ref(false)
+const progress = ref('')
+
+async function connect() {
+  busy.value = true; msg.value = ''
+  progress.value = 'Opening Square…'
+  try {
+    square.value = await connectSquare(() => { progress.value = 'Finish signing in to Square in your browser…' })
+    await sync()
+  } catch (e) { msg.value = e.message } finally { busy.value = false }
+}
+
+async function sync(quiet = false) {
+  busy.value = true
+  if (!quiet) msg.value = ''
+  try {
+    const r = await syncSquare((i, n) => { progress.value = n > 1 ? `Bringing in sales: month ${i} of ${n}…` : 'Bringing in sales…' })
+    square.value = await loadSquare()
+    await load()
+    if (!quiet || r.rows) msg.value = `Square: ${r.orders.toLocaleString()} orders brought in${r.from ? ` (${r.from} to ${r.to})` : ''}. They replace any imported sales for the same days.`
+  } catch (e) {
+    msg.value = e.message
+    square.value = await loadSquare()
+  } finally { busy.value = false }
+}
+
+async function disconnect() {
+  if (!confirm('Disconnect Square? The sales already brought in stay in MenuCents.')) return
+  busy.value = true
+  try { await disconnectSquare(); square.value = null; msg.value = 'Square disconnected. MenuCents can no longer read your Square sales.' }
+  finally { busy.value = false }
+}
 
 const csvRows = computed(() => rows.value.filter((r) => r.source !== 'typed'))
 const hasAmounts = computed(() => rows.value.some((r) => r.amount !== null && r.amount !== undefined))
@@ -262,6 +318,8 @@ async function clearAll() {
 .fc-msg { margin: 12px 0 0; font-size: 13px; color: var(--accent); }
 .fc-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .fc-file { cursor: pointer; }
+.fc-square { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; color: var(--text); }
+.fc-sq-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
 .fc-typed { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 16px; margin-top: 16px; }
 .fc-typed-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
 .fc-typed-row .form-input { width: 120px; }
