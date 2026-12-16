@@ -30,6 +30,7 @@ const DATA_TABLES = [
   'ingredients', 'recipes', 'conversions',
   'recipe_ingredients', 'waste_log', 'price_history',
   'supplier_prices', 'recipe_components', 'recipe_sizes', 'invoice_aliases',
+  'sales',
 ]
 
 // Seed a realistic starter set so every feature has data to show (onboarding/demo).
@@ -316,6 +317,21 @@ async function initSchema() {
       FOREIGN KEY (ingredient_id) REFERENCES ingredients(id) ON DELETE CASCADE
     )
   `)
+
+  // Sales history for the Sales Forecast (15 Dec 2026): rows from a till's CSV export (by day or month,
+  // per item or in total) or monthly totals typed in by hand (source 'typed', item ''). Stays on this computer.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS sales (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sold_on TEXT NOT NULL,
+      item TEXT NOT NULL DEFAULT '',
+      quantity REAL,
+      amount REAL,
+      source TEXT NOT NULL DEFAULT 'csv',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `)
+  await db.execute('CREATE INDEX IF NOT EXISTS sales_sold_on ON sales (sold_on)')
 
   // Seed a baseline point for any existing ingredient with no history yet, so a price
   // tracked since day one still shows a starting price (dated from when it was created).

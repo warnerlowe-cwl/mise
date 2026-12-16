@@ -24,6 +24,7 @@ import Plans from '../views/Plans.vue'
 import PremiumPreview from '../views/PremiumPreview.vue'
 import Settings from '../views/Settings.vue'
 import ScanInvoice from '../views/ScanInvoice.vue'
+import Forecast from '../views/Forecast.vue'
 
 const routes = [
   { path: '/',            redirect: '/dashboard' },
@@ -54,6 +55,7 @@ const routes = [
   { path: '/specs',       component: SpecSheets, meta: { title: 'Spec Sheets', premium: true } },
   { path: '/compare',     component: PriceCompare, meta: { title: 'Compare Prices', premium: true } },
   { path: '/scan',        component: ScanInvoice, meta: { title: 'Scan Invoice', premium: true } },
+  { path: '/forecast',    component: Forecast,   meta: { title: 'Sales Forecast', premium: true } },
 ]
 
 const router = createRouter({

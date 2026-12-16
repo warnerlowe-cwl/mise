@@ -42,6 +42,7 @@
           <li>Sub-recipes (buttercream, syrups, doughs)</li>
           <li>Compare Prices across suppliers</li>
           <li>Price Trends</li>
+          <li>Sales Forecast (two years ahead)</li>
           <li>Batch Calculator &amp; Prep Planner</li>
           <li>Spec Sheets &amp; Menu Card (printables)</li>
           <li>CSV export</li>

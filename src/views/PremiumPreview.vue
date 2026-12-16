@@ -63,6 +63,11 @@ const TOOLS = {
     'Reads photos and PDFs on your computer; invoices are never uploaded',
     'Matches each line to your ingredients and flags big price jumps for you to check',
     'One click updates the prices and re-costs every recipe that uses them'] },
+  forecast: { title: 'Sales Forecast', what: 'Your sales for the next two years, month by month, from last year.', points: [
+    'Import your till\'s sales export (CSV) or type your monthly sales',
+    'See your busiest and slowest months coming, with a likely range',
+    'Units per dish, so you can plan orders and staff',
+    'Worked out on your computer; your sales are never uploaded'] },
 }
 
 const route = useRoute()
@@ -91,7 +96,7 @@ const perServing = (r) => (Number(r.total_cost) || 0) / (Number(r.servings) || 1
 const preview = computed(() => {
   const rs = recipes.recipes
   const n = rs.length
-  if (!n && key.value !== 'compare' && key.value !== 'scan' && key.value !== 'prices') {
+  if (!n && key.value !== 'compare' && key.value !== 'scan' && key.value !== 'prices' && key.value !== 'forecast') {
     return 'Add a few recipes first; then this shows your own numbers.'
   }
   const costly = [...rs].sort((a, b) => perServing(b) - perServing(a))[0]
@@ -132,6 +137,8 @@ const preview = computed(() => {
         ? `You buy from ${sup} suppliers. Compare Prices shows who is cheapest for each item.`
         : 'Record a quote from each supplier and see who is cheapest for each item.'
     }
+    case 'forecast':
+      return 'Bring in last year\'s sales and see the next 24 months: what you will likely sell, and when it gets busy.'
     case 'scan':
       return `Instead of typing prices for your ${ingredients.ingredients.length} ingredients, drop in the invoice and check what MenuCents found.`
     default:

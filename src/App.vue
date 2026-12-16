@@ -160,6 +160,14 @@
           </svg>
           Reports
         </RouterLink>
+        <RouterLink to="/forecast" class="nav-item">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 15l4-5 3 3 4-6"/>
+            <path d="M13 7l5-3" stroke-dasharray="2 2"/>
+            <path d="M1.5 17.5h17"/>
+          </svg>
+          Sales Forecast<span v-if="premiumLocked" class="nav-lock">🔒</span>
+        </RouterLink>
         <div class="nav-section">Setup</div>
         <RouterLink to="/settings" class="nav-item">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
