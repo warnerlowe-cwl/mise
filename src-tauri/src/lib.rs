@@ -23,10 +23,62 @@ fn store_install() -> bool {
   }
 }
 
+// 22 Dec 2026: the computer's own ID, so the free trial is once per computer (not only per
+// account). The app hashes it before it is sent, so the raw ID never leaves the computer.
+// Empty string when it can't be read; the front end then uses its own saved random ID.
+#[tauri::command]
+fn device_id() -> String {
+  #[cfg(target_os = "linux")]
+  {
+    for p in ["/etc/machine-id", "/var/lib/dbus/machine-id"] {
+      if let Ok(s) = std::fs::read_to_string(p) {
+        let s = s.trim().to_string();
+        if !s.is_empty() { return s; }
+      }
+    }
+    String::new()
+  }
+  #[cfg(target_os = "macos")]
+  {
+    let out = std::process::Command::new("ioreg").args(["-rd1", "-c", "IOPlatformExpertDevice"]).output();
+    if let Ok(o) = out {
+      let text = String::from_utf8_lossy(&o.stdout);
+      for line in text.lines() {
+        if line.contains("IOPlatformUUID") {
+          if let Some(v) = line.split('"').nth(3) { return v.to_string(); }
+        }
+      }
+    }
+    String::new()
+  }
+  #[cfg(windows)]
+  {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let out = std::process::Command::new("reg")
+      .args(["query", "HKLM\\SOFTWARE\\Microsoft\\Cryptography", "/v", "MachineGuid"])
+      .creation_flags(CREATE_NO_WINDOW)
+      .output();
+    if let Ok(o) = out {
+      let text = String::from_utf8_lossy(&o.stdout);
+      for line in text.lines() {
+        if line.contains("MachineGuid") {
+          if let Some(v) = line.split_whitespace().last() { return v.to_string(); }
+        }
+      }
+    }
+    String::new()
+  }
+  #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+  {
+    String::new()
+  }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
-    .invoke_handler(tauri::generate_handler![store_install])
+    .invoke_handler(tauri::generate_handler![store_install, device_id])
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_sql::Builder::default().build())
     .plugin(tauri_plugin_deep_link::init())

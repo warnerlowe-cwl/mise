@@ -2,6 +2,21 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { supabase } from '../lib/supabase'
 import { setActiveUser } from '../db/database'
+import { invoke } from '@tauri-apps/api/core'
+
+// 22 Dec 2026: one trial per computer. The computer's ID is hashed here (SHA-256 with a MenuCents
+// prefix), so the server only ever sees the hash. If the ID can't be read, a random ID saved on
+// this computer is used instead.
+async function deviceHash() {
+  let raw = ''
+  try { raw = (await invoke('device_id')) || '' } catch (_) { raw = '' }
+  if (!raw) {
+    raw = localStorage.getItem('mise_device') || ''
+    if (!raw) { raw = 'r-' + crypto.randomUUID(); localStorage.setItem('mise_device', raw) }
+  }
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('menucents-trial:' + raw.trim().toLowerCase()))
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('')
+}
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
@@ -94,14 +109,16 @@ export const useAuthStore = defineStore('auth', () => {
     await fetchLicense()
   }
 
-  // 14-day Premium trial, no card (17 Oct 2026). The server checks the account and allows one per account.
+  // 14-day Premium trial, no card (17 Oct 2026). The server allows one per account AND one per computer (22 Dec 2026).
   async function startTrial() {
     const { data: { session } } = await supabase.auth.getSession()
     let res
     try {
+      const device = await deviceHash()
       res = await fetch(`${import.meta.env.VITE_MISE_API_URL}/trial`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${session?.access_token || ''}` },
+        headers: { Authorization: `Bearer ${session?.access_token || ''}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device }),
       })
     } catch (_) {
       throw new Error('Could not reach MenuCents. Check your internet connection and try again.')
